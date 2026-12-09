@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import path from "node:path";
 import { spawn } from "node:child_process";
 import { chromium } from "playwright-core";
 
@@ -17,9 +18,14 @@ function findBrowser() {
   throw new Error(`No Chromium/Chrome binary found (checked: ${candidates.join(", ")})`);
 }
 
-async function waitForServer(url, timeoutMs = 15000) {
+async function waitForServer(url, child, getStderr, timeoutMs = 15000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
+    if (child.exitCode !== null) {
+      throw new Error(
+        `vite preview exited early (${child.exitCode}): ${getStderr()}`,
+      );
+    }
     try {
       const res = await fetch(url);
       if (res.ok) return;
@@ -28,21 +34,26 @@ async function waitForServer(url, timeoutMs = 15000) {
     }
     await new Promise((r) => setTimeout(r, 150));
   }
-  throw new Error(`Timed out waiting for ${url}`);
+  throw new Error(`Timed out waiting for ${url}. stderr: ${getStderr()}`);
 }
 
 test("Browser E2E: boots Alpine + Oils and runs ysh/osh", { timeout: 60000 }, async () => {
   const port = 4179;
   const url = `http://127.0.0.1:${port}/`;
+  const viteBin = path.resolve("node_modules/vite/bin/vite.js");
   const preview = spawn(
-    "npx",
-    ["vite", "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"],
-    { stdio: "ignore" },
+    process.execPath,
+    [viteBin, "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"],
+    { stdio: ["ignore", "ignore", "pipe"] },
   );
+  let stderr = "";
+  preview.stderr.on("data", (chunk) => {
+    stderr += chunk.toString();
+  });
 
   let browser;
   try {
-    await waitForServer(url);
+    await waitForServer(url, preview, () => stderr);
     browser = await chromium.launch({
       executablePath: findBrowser(),
       headless: true,
@@ -114,6 +125,9 @@ test("Browser E2E: boots Alpine + Oils and runs ysh/osh", { timeout: 60000 }, as
     assert.deepEqual(errors, []);
   } finally {
     if (browser) await browser.close();
-    preview.kill("SIGTERM");
+    if (preview.exitCode === null) {
+      preview.kill("SIGTERM");
+      await new Promise((resolve) => preview.once("exit", resolve));
+    }
   }
 });

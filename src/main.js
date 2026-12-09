@@ -52,6 +52,9 @@ async function startYsh(vm) {
     .catch(() => {});
 
   pty.ended.then((end) => {
+    if (currentPty === pty) {
+      currentPty = null;
+    }
     term.writeln(`\r\n\x1b[90m[ysh exited: ${JSON.stringify(end)}]\x1b[0m`);
   });
 }

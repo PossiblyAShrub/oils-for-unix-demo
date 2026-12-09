@@ -13,12 +13,20 @@ mkdir -p $build_dir "$root/public/bin"
 
 if ! test -f $tarball {
   echo "Downloading oils-for-unix-$version.tar.gz..."
-  curl -fsSL "https://oils.pub/download/oils-for-unix-$version.tar.gz" -o $tarball
+  rm -f "$tarball.tmp"
+  curl -fsSL "https://oils.pub/download/oils-for-unix-$version.tar.gz" -o "$tarball.tmp"
+  mv "$tarball.tmp" $tarball
 }
 
 if ! test -d $src_dir {
   echo "Extracting $tarball..."
-  tar -xzf $tarball -C $build_dir
+  try {
+    tar -xzf $tarball -C $build_dir
+  }
+  if (_error.code !== 0) {
+    rm -rf $src_dir
+    exit _error.code
+  }
 }
 
 fopen > $wrapper {
@@ -69,13 +77,15 @@ cd $src_dir {
       '''
   }
 
+  const built = "_bin/$wrapper-opt-sh/oils-for-unix"
+  rm -f $built
+
   # _build/oils.sh invokes host `strip` at the end, which fails on aarch64 ELF;
   # -s in LDFLAGS already strips the binary.
   try {
     env LDFLAGS="-static -s" _build/oils.sh --cxx $wrapper --without-readline --variant opt
   }
 
-  const built = "_bin/$wrapper-opt-sh/oils-for-unix"
   if ! test -f $built {
     echo "Error: expected binary not found at $built" >&2
     exit 1

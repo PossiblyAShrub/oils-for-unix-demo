@@ -9,7 +9,9 @@
     "prebuild": "ysh scripts/build-assets.ysh",
     "build": "vite build",
     "preview": "vite preview",
+    "pretest": "ysh scripts/build-assets.ysh",
     "test": "node --test test/oils.test.mjs",
+    "pretest:e2e": "if [ ! -d dist ]; then npm run build; fi",
     "test:e2e": "node --test test/e2e.test.mjs"
   },
   "dependencies": {

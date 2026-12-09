@@ -8,11 +8,9 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -47,7 +45,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: public/bin/oils-for-unix
-          key: oils-bin-${{ hashFiles('scripts/build-oils.ysh') }}
+          key: oils-bin-${{ hashFiles('scripts/build-oils.ysh', '.github/ci/Dockerfile') }}
 
       - name: Cache Alpine image
         uses: actions/cache@v6
@@ -55,14 +53,23 @@ jobs:
           path: public/distros/alpine.erofs
           key: alpine-erofs-${{ hashFiles('package-lock.json') }}
 
-      - name: Build site in CI container
+      - name: Build site and run Node tests in CI container
         run: |
+          mkdir -p "$HOME/.npm"
           docker run --rm \
+            -u "$(id -u):$(id -g)" \
+            -e HOME=/tmp \
+            -e npm_config_cache=/tmp/.npm \
             -v "${{ github.workspace }}:/workspace" \
-            -v "${{ env.HOME }}/.npm:/root/.npm" \
+            -v "$HOME/.npm:/tmp/.npm" \
             -w /workspace \
             unkernel-ysh-ci \
             sh -c "npm ci && npm run build && npm test"
+
+      - name: Set up Node 24 for browser E2E
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
 
       - name: Run browser E2E test
         run: npm run test:e2e
@@ -83,6 +90,12 @@ jobs:
     if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
