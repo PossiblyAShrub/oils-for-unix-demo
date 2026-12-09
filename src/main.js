@@ -2,7 +2,7 @@ import "./oils-base.css";
 import "@xterm/xterm/css/xterm.css";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
-import { checkSupport, createKernel, wispBackend } from "unkernel/web";
+import { checkSupport, createKernel } from "unkernel/web";
 
 const overlayEl = document.getElementById("start-overlay");
 const startBtn = document.getElementById("start-btn");
@@ -32,34 +32,14 @@ term.loadAddon(fitAddon);
 term.open(document.getElementById("terminal"));
 fitAddon.fit();
 
-let vm = null;
 let currentPty = null;
-let outputAbort = null;
 
-async function startShell(shellName) {
-  if (!vm) return;
-
-  if (outputAbort) {
-    outputAbort.abort();
-    outputAbort = null;
-  }
-  if (currentPty) {
-    try {
-      await currentPty.close();
-    } catch {
-      // ignore close errors on shell switch
-    }
-    currentPty = null;
-  }
-
-  const pty = await vm.spawn(shellName, [], {
+async function startYsh(vm) {
+  const pty = await vm.spawn("ysh", [], {
     cols: term.cols,
     rows: term.rows,
   });
   currentPty = pty;
-
-  const ac = new AbortController();
-  outputAbort = ac;
 
   pty.output
     .pipeTo(
@@ -68,14 +48,11 @@ async function startShell(shellName) {
           term.write(chunk);
         },
       }),
-      { signal: ac.signal },
     )
     .catch(() => {});
 
   pty.ended.then((end) => {
-    if (currentPty === pty) {
-      term.writeln(`\r\n\x1b[90m[${shellName} exited: ${JSON.stringify(end)}]\x1b[0m`);
-    }
+    term.writeln(`\r\n\x1b[90m[ysh exited: ${JSON.stringify(end)}]\x1b[0m`);
   });
 }
 
@@ -105,18 +82,14 @@ async function boot() {
   }
   const oilsBytes = new Uint8Array(await oilsResp.arrayBuffer());
 
-  const params = new URLSearchParams(location.search);
-  const wispUrl = params.get("wisp");
-
   term.writeln("\x1b[90m[2/4] Downloading unkernel.wasm (17 MB)...\x1b[0m");
-  vm = await createKernel({
+  const vm = await createKernel({
     distro: "./distros/alpine.erofs",
     mounts: {
       "/opt/oils": {
         "oils-for-unix": oilsBytes,
       },
     },
-    ...(wispUrl ? { net: wispBackend(wispUrl) } : {}),
   });
 
   term.writeln("\x1b[90m[3/4] Installing osh and ysh...\x1b[0m");
@@ -142,7 +115,7 @@ async function boot() {
   term.writeln("    var x = {a: 1}");
   term.writeln("    json write (x)\r\n");
 
-  await startShell("ysh");
+  await startYsh(vm);
   term.focus();
 }
 
