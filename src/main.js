@@ -120,14 +120,15 @@ async function boot() {
   });
 
   term.writeln("\x1b[90m[3/4] Installing osh and ysh...\x1b[0m");
-  const setup = await vm.exec(
-    "sh",
-    [
-      "-c",
-      "cp /opt/oils/oils-for-unix /usr/local/bin/oils-for-unix && chmod 755 /usr/local/bin/oils-for-unix && ln -sf oils-for-unix /usr/local/bin/osh && ln -sf oils-for-unix /usr/local/bin/ysh",
-    ],
-    { user: "root" },
-  );
+  const setupCmd = [
+    "cp /opt/oils/oils-for-unix /usr/local/bin/oils-for-unix",
+    "chmod 755 /usr/local/bin/oils-for-unix",
+    "ln -sf oils-for-unix /usr/local/bin/osh",
+    "ln -sf oils-for-unix /usr/local/bin/ysh",
+    "rm -f /home/user/README",
+  ].join(" && ");
+
+  const setup = await vm.exec("sh", ["-c", setupCmd], { user: "root" });
   if (setup.exitCode !== 0) {
     throw new Error(`Setup failed: ${setup.stderr}`);
   }
