@@ -62,7 +62,10 @@ jobs:
             -v "${{ env.HOME }}/.npm:/root/.npm" \
             -w /workspace \
             unkernel-ysh-ci \
-            sh -c "npm ci && npm run build"
+            sh -c "npm ci && npm run build && npm test"
+
+      - name: Run browser E2E test
+        run: npm run test:e2e
 
       - name: Upload dist artifact
         uses: actions/upload-artifact@v7

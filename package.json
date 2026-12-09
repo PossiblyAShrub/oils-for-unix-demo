@@ -8,14 +8,17 @@
     "dev": "vite",
     "prebuild": "ysh scripts/build-assets.ysh",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test test/oils.test.mjs",
+    "test:e2e": "node --test test/e2e.test.mjs"
   },
   "dependencies": {
-    "@xterm/xterm": "^5.5.0",
     "@xterm/addon-fit": "^0.10.0",
+    "@xterm/xterm": "^5.5.0",
     "unkernel": "^0.3.0-261208-e33fa0c"
   },
   "devDependencies": {
+    "playwright-core": "^1.65.2",
     "vite": "^6.0.0"
   }
 }
