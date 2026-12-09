@@ -1,0 +1,14 @@
+#!/usr/bin/env ysh
+# Ensure runtime assets (public/bin/oils-for-unix and public/distros/alpine.erofs) exist.
+
+const root = $(pwd)
+
+if not test -f "$root/public/bin/oils-for-unix" {
+  ysh "$root/scripts/build-oils.ysh"
+}
+
+if not test -f "$root/public/distros/alpine.erofs" {
+  mkdir -p "$root/public/distros"
+  const erofs = $(node -e 'import("unkernel/node").then(async ({ fetchDistro }) => console.log(await fetchDistro("alpine")))')
+  cp $erofs "$root/public/distros/alpine.erofs"
+}

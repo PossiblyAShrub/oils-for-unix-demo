@@ -1,0 +1,87 @@
+#!/usr/bin/env ysh
+# Cross-compile a static aarch64-linux-musl oils-for-unix binary using Zig.
+
+const version = get(ENV, 'OILS_VERSION', '0.38.0')
+const root = $(pwd)
+const build_dir = "$root/.build"
+const tarball = "$build_dir/oils-for-unix-$version.tar.gz"
+const src_dir = "$build_dir/oils-for-unix-$version"
+const wrapper = "$build_dir/zig-aarch64-cxx"
+const out_bin = "$root/public/bin/oils-for-unix"
+
+mkdir -p $build_dir "$root/public/bin"
+
+if not test -f $tarball {
+  echo "Downloading oils-for-unix-$version.tar.gz..."
+  curl -fsSL "https://oils.pub/download/oils-for-unix-$version.tar.gz" -o $tarball
+}
+
+if not test -d $src_dir {
+  echo "Extracting $tarball..."
+  tar -xzf $tarball -C $build_dir
+}
+
+fopen > $wrapper {
+  echo '''
+    #!/usr/bin/env sh
+    extra=""
+    for arg in "$@"; do
+      case "$arg" in
+        *.c) extra="-x c++" ;;
+      esac
+    done
+    exec zig c++ -target aarch64-linux-musl $extra "$@"
+    '''
+}
+chmod +x $wrapper
+
+cd $src_dir {
+  ./configure --cxx-for-configure $wrapper --without-readline --without-systemtap-sdt
+
+  fopen > _build/detected-config.h {
+    echo '''
+      #define HAVE_FNM_EXTMATCH 0
+      #define HAVE_GLOB_PERIOD 1
+      #define HAVE_PWENT 1
+
+      #define SIZEOF_INT 4
+      #define SIZEOF_LONG 8
+      #define SIZEOF_VOID_P 8
+      #define SIZEOF_SHORT 2
+      #define SIZEOF_FLOAT 4
+      #define SIZEOF_DOUBLE 8
+      #define SIZEOF_SIZE_T 8
+      #define SIZEOF_FPOS_T 16
+      #define SIZEOF_PID_T 4
+      #define SIZEOF_OFF_T 8
+      #define SIZEOF_TIME_T 8
+      #define HAVE_LONG_LONG 1
+      #define SIZEOF_LONG_LONG 8
+      #define HAVE_LONG_DOUBLE 1
+      #define SIZEOF_LONG_DOUBLE 16
+      #define HAVE_C99_BOOL 1
+      #define SIZEOF__BOOL 1
+      #define HAVE_WCHAR_H 1
+      #define SIZEOF_WCHAR_T 4
+
+      #define HAVE_PTY_H 1
+      #define HAVE_STAT_TV_NSEC 1
+      '''
+  }
+
+  # _build/oils.sh invokes host `strip` at the end, which fails on aarch64 ELF;
+  # -s in LDFLAGS already strips the binary.
+  try {
+    env LDFLAGS="-static -s" _build/oils.sh --cxx $wrapper --without-readline --variant opt
+  }
+
+  const built = "_bin/$wrapper-opt-sh/oils-for-unix"
+  if not test -f $built {
+    echo "Error: expected binary not found at $built" >&2
+    exit 1
+  }
+
+  cp $built $out_bin
+  chmod 755 $out_bin
+  echo "Built $out_bin"
+}

@@ -1,0 +1,31 @@
+name: Build Site
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build CI container
+        run: docker build -t unkernel-ysh-ci -f .github/ci/Dockerfile .github/ci
+
+      - name: Build site in CI container
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}:/workspace" \
+            -w /workspace \
+            unkernel-ysh-ci \
+            sh -c "npm ci && npm run build"
+
+      - name: Upload dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-dist
+          path: dist/
