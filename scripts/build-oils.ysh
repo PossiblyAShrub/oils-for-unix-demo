@@ -11,12 +11,12 @@ const out_bin = "$root/public/bin/oils-for-unix"
 
 mkdir -p $build_dir "$root/public/bin"
 
-if not test -f $tarball {
+if ! test -f $tarball {
   echo "Downloading oils-for-unix-$version.tar.gz..."
   curl -fsSL "https://oils.pub/download/oils-for-unix-$version.tar.gz" -o $tarball
 }
 
-if not test -d $src_dir {
+if ! test -d $src_dir {
   echo "Extracting $tarball..."
   tar -xzf $tarball -C $build_dir
 }
@@ -76,7 +76,7 @@ cd $src_dir {
   }
 
   const built = "_bin/$wrapper-opt-sh/oils-for-unix"
-  if not test -f $built {
+  if ! test -f $built {
     echo "Error: expected binary not found at $built" >&2
     exit 1
   }
