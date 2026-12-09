@@ -140,7 +140,7 @@ async function boot() {
   term.writeln(`${oilsTitle} (ysh / osh) on Alpine Linux in WebAssembly (unkernel)`);
   term.writeln("Run ysh, osh, or sh from the terminal. Try:");
   term.writeln("    var x = {a: 1}");
-  term.writeln("    json write (x)");
+  term.writeln("    json write (x)\r\n");
 
   await startShell("ysh");
   term.focus();
